@@ -1,4 +1,5 @@
 import { Link, NavLink } from 'react-router-dom'
+import UserMenu from '../UserMenu/UserMenu.jsx'
 
 function Header({ favoritesCount }) {
   return (
@@ -29,6 +30,7 @@ function Header({ favoritesCount }) {
             </li>
           </ul>
         </nav>
+        <UserMenu />
       </div>
     </header>
   )

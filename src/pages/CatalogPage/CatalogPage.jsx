@@ -5,6 +5,8 @@ import CategoryFilter from '../../components/CategoryFilter/CategoryFilter.jsx'
 import ErrorMessage from '../../components/ErrorMessage/ErrorMessage.jsx'
 import ProductCard from '../../components/ProductCard/ProductCard.jsx'
 import ProductGridSkeleton from '../../components/ProductGridSkeleton/ProductGridSkeleton.jsx'
+import useAuth from '../../hooks/useAuth.js'
+import useCart from '../../hooks/useCart.js'
 import useCategories from '../../hooks/useCategories.js'
 import useProducts from '../../hooks/useProducts.js'
 import productService from '../../services/productService.js'
@@ -19,6 +21,10 @@ function CatalogPage({ onNotify }) {
   const categoriesRequest = useCategories()
   const { categories } = categoriesRequest
 
+  const { user } = useAuth()
+  const canManage = Boolean(user?.isStaff)
+  const cart = useCart()
+
   const [confirmingId, setConfirmingId] = useState(null)
   const [deletingId, setDeletingId] = useState(null)
   const [deleteError, setDeleteError] = useState(null)
@@ -31,6 +37,11 @@ function CatalogPage({ onNotify }) {
   function selectCategory(slug) {
     setConfirmingId(null)
     setSearchParams(slug ? { category: slug } : {})
+  }
+
+  function addToCart(product) {
+    cart.add(product)
+    onNotify(`🛒 “${product.name}” added to the cart`, 'success')
   }
 
   async function handleDelete(product) {
@@ -62,7 +73,7 @@ function CatalogPage({ onNotify }) {
         </div>
         <div className="cluster">
           <Button variant="ghost" onClick={reload} disabled={status === 'loading'}>Reload</Button>
-          <Button to="/shop/new">+ Add product</Button>
+          {canManage && <Button to="/shop/new">+ Add product</Button>}
         </div>
       </div>
 
@@ -103,8 +114,8 @@ function CatalogPage({ onNotify }) {
         <div className="empty-state" role="status">
           <p className="empty-state-icon" aria-hidden="true">🛍</p>
           <h2>No products {activeCategory ? `in ${activeCategory.name}` : 'yet'}</h2>
-          <p className="muted-text">Add one or choose another category.</p>
-          <Button to="/shop/new">Add a product</Button>
+          <p className="muted-text">Choose another category.</p>
+          {canManage && <Button to="/shop/new">Add a product</Button>}
         </div>
       )}
 
@@ -120,6 +131,9 @@ function CatalogPage({ onNotify }) {
               <ProductCard
                 key={product.id}
                 product={product}
+                canManage={canManage}
+                quantityInCart={cart.lines.find((line) => line.productId === product.id)?.quantity ?? 0}
+                onAddToCart={addToCart}
                 isConfirming={confirmingId === product.id}
                 isDeleting={deletingId === product.id}
                 actionsDisabled={deletingId !== null}

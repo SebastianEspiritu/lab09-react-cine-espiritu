@@ -1,15 +1,24 @@
 from django.db.models import Count, ProtectedError
 from rest_framework import status, viewsets
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
+from rest_framework.permissions import SAFE_METHODS, BasePermission
 from rest_framework.response import Response
 
 from .models import Category, Product
 from .serializers import CategorySerializer, ProductSerializer
 
 
+class IsStaffOrReadOnly(BasePermission):
+    """Anyone can read the catalog; only staff users can change it (Lab 14)."""
+
+    def has_permission(self, request, view):
+        return request.method in SAFE_METHODS or bool(request.user and request.user.is_staff)
+
+
 class CategoryViewSet(viewsets.ModelViewSet):
     """CRUD for categories. A category that still has products can't be deleted."""
 
+    permission_classes = [IsStaffOrReadOnly]
     serializer_class = CategorySerializer
 
     def get_queryset(self):
@@ -31,6 +40,7 @@ class ProductViewSet(viewsets.ModelViewSet):
     select_related brings the category in the same SQL query.
     """
 
+    permission_classes = [IsStaffOrReadOnly]
     serializer_class = ProductSerializer
     parser_classes = [JSONParser, MultiPartParser, FormParser]
 

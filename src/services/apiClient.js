@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { getToken, notifyUnauthorized } from './session.js'
 
 // The API base URL lives here and nowhere else. Change it with VITE_API_URL.
 export const API_BASE_URL = (import.meta.env.VITE_API_URL ?? 'http://127.0.0.1:8000/api').replace(/\/+$/, '')
@@ -9,6 +10,21 @@ const apiClient = axios.create({
   headers: { Accept: 'application/json' },
 })
 
+// Lab 14: requests that need identity carry the token. The public catalog
+// ignores the header, so it is simply added whenever there is a session.
+apiClient.interceptors.request.use((config) => {
+  const token = getToken()
+  if (token) config.headers.Authorization = `Token ${token}`
+  return config
+})
+
+// A 401 to a request that carried our token means the token is no longer
+// valid (logged out elsewhere, deleted in the admin): close the session.
+apiClient.interceptors.response.use(undefined, (error) => {
+  if (error.response?.status === 401 && error.config?.headers?.Authorization) notifyUnauthorized()
+  return Promise.reject(error)
+})
+
 // Error the components receive: a readable message, the HTTP status (if any)
 // and the validation messages the API sent for each field.
 export class ApiError extends Error {
@@ -17,6 +33,8 @@ export class ApiError extends Error {
     this.name = 'ApiError'
     this.status = status
     this.fieldErrors = fieldErrors
+    // The body the API answered with (for example the `unavailable` list of a 409).
+    this.data = cause?.response?.data ?? null
   }
 }
 

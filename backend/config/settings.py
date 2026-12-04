@@ -41,9 +41,12 @@ INSTALLED_APPS = [
     # Third party
     'corsheaders',
     'rest_framework',
+    'rest_framework.authtoken',
     # Local
     'movies',
     'catalog',
+    'accounts',
+    'orders',
 ]
 
 MIDDLEWARE = [
@@ -116,6 +119,12 @@ REST_FRAMEWORK = {
         'rest_framework.renderers.JSONRenderer',
         'rest_framework.renderers.BrowsableAPIRenderer',
     ],
-    # The API is public for this lab; authentication arrives in a later session.
+    # Lab 14: the React client sends "Authorization: Token <key>".
+    # (Week 15 replaces TokenAuthentication with JWT.)
+    'DEFAULT_AUTHENTICATION_CLASSES': [
+        'rest_framework.authentication.TokenAuthentication',
+        'rest_framework.authentication.SessionAuthentication',  # browsable API after /admin/ login
+    ],
+    # Each view declares who may use it: public reads, staff writes, orders for logged-in users.
     'DEFAULT_PERMISSION_CLASSES': ['rest_framework.permissions.AllowAny'],
 }

@@ -2,13 +2,18 @@ import { useEffect, useState } from 'react'
 import { Route, Routes } from 'react-router-dom'
 import Footer from './components/Footer/Footer.jsx'
 import Header from './components/Header/Header.jsx'
+import ProtectedRoute from './components/ProtectedRoute/ProtectedRoute.jsx'
 import Toast from './components/Toast/Toast.jsx'
 import useToast from './hooks/useToast.js'
+import CartPage from './pages/CartPage/CartPage.jsx'
 import CatalogPage from './pages/CatalogPage/CatalogPage.jsx'
 import HomePage from './pages/HomePage/HomePage.jsx'
+import LoginPage from './pages/LoginPage/LoginPage.jsx'
 import MovieFormPage from './pages/MovieFormPage/MovieFormPage.jsx'
 import MoviesPage from './pages/MoviesPage/MoviesPage.jsx'
+import MyOrdersPage from './pages/MyOrdersPage/MyOrdersPage.jsx'
 import NotFoundPage from './pages/NotFoundPage/NotFoundPage.jsx'
+import ProductDetailPage from './pages/ProductDetailPage/ProductDetailPage.jsx'
 import ProductFormPage from './pages/ProductFormPage/ProductFormPage.jsx'
 
 // v2: since Lab 12 the ids come from the API (numbers), not the old slugs.
@@ -64,9 +69,14 @@ function App() {
           <Route path="/" element={<HomePage favoriteIds={favoriteIds} onToggleFavorite={toggleFavorite} />} />
           <Route path="/manage" element={<MoviesPage onNotify={showToast} onMovieDeleted={forgetFavorite} />} />
           <Route path="/manage/new" element={<MovieFormPage onNotify={showToast} />} />
+          {/* Shop (Lab 13 + 14) */}
           <Route path="/shop" element={<CatalogPage onNotify={showToast} />} />
-          <Route path="/shop/new" element={<ProductFormPage onNotify={showToast} />} />
-          <Route path="/shop/:productId/edit" element={<ProductFormPage onNotify={showToast} />} />
+          <Route path="/shop/products/:productId" element={<ProductDetailPage onNotify={showToast} />} />
+          <Route path="/cart" element={<CartPage onNotify={showToast} />} />
+          <Route path="/login" element={<LoginPage onNotify={showToast} />} />
+          <Route path="/orders" element={<ProtectedRoute><MyOrdersPage /></ProtectedRoute>} />
+          <Route path="/shop/new" element={<ProtectedRoute requireStaff><ProductFormPage onNotify={showToast} /></ProtectedRoute>} />
+          <Route path="/shop/:productId/edit" element={<ProtectedRoute requireStaff><ProductFormPage onNotify={showToast} /></ProtectedRoute>} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </main>

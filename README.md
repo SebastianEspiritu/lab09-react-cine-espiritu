@@ -1,6 +1,6 @@
-# Cinema Espiritu — Laboratorios 09 a 13
+# Cinema Espiritu — Laboratorios 09 a 14
 
-Cartelera de cine hecha con React, JSX y Vite para el curso **Desarrollo de Aplicaciones Empresariales** (sección 4-C24-B). El proyecto es acumulativo: el **Lab 09** armó la cartelera con componentes y props; el **Lab 10** le agrega un botón reutilizable, favoritas que se guardan en el navegador y un buscador con retardo; el **Lab 11** (rama `lab11`) añade comunicación entre componentes hermanos, hooks propios, un adaptador de datos, avisos emergentes y una sección de estrenos con estados de carga y de error; el **Lab 12** (rama `lab12`) conecta la app con una API de Django (carpeta `backend/`) mediante Axios, con CORS, listado, alta y borrado; el **Lab 13** (rama `lab13`) agrega la tienda del cine (snacks, bebidas y merchandising): app `catalog` en Django con categorías y productos anidados, y una capa de servicios en React. Las películas, los afiches SVG y los datos de contacto son ficticios.
+Cartelera de cine hecha con React, JSX y Vite para el curso **Desarrollo de Aplicaciones Empresariales** (sección 4-C24-B). El proyecto es acumulativo: el **Lab 09** armó la cartelera con componentes y props; el **Lab 10** le agrega un botón reutilizable, favoritas que se guardan en el navegador y un buscador con retardo; el **Lab 11** (rama `lab11`) añade comunicación entre componentes hermanos, hooks propios, un adaptador de datos, avisos emergentes y una sección de estrenos con estados de carga y de error; el **Lab 12** (rama `lab12`) conecta la app con una API de Django (carpeta `backend/`) mediante Axios, con CORS, listado, alta y borrado; el **Lab 13** (rama `lab13`) agrega la tienda del cine (snacks, bebidas y merchandising): app `catalog` en Django con categorías y productos anidados, y una capa de servicios en React; el **Lab 14** (rama `lab14`) agrega usuarios con token, carrito compartido y persistente, y pedidos que el servidor calcula. Las películas, los afiches SVG y los datos de contacto son ficticios.
 
 **Autor:** Sebastián Espíritu
 
@@ -25,6 +25,7 @@ Cartelera de cine hecha con React, JSX y Vite para el curso **Desarrollo de Apli
 
    | Rama | Contenido |
    | --- | --- |
+   | `lab14` | Lab 14: ingreso con token, carrito, pedidos y «mis pedidos» (ver [Lab 14](#lab-14-componentes-de-la-tienda-ingreso-carrito-y-pedidos)) |
    | `lab13` | Lab 13: tienda (catálogo con categorías y productos) en Django + capa de servicios en React (ver [Lab 13](#lab-13-estructura-de-comercio-electrónico)) |
    | `lab12` | Lab 12: API de Django en `backend/` + React consumiéndola con Axios (ver [cómo levantar los dos lados](#lab-12-servicios-web-django--react-con-axios)) |
    | `lab11` | Lab 11: estado elevado, hooks propios, adaptador, avisos y estrenos con carga y error |
@@ -77,6 +78,8 @@ backend/                  API de Django (Labs 12 y 13)
   config/                 settings.py (lee .env, MEDIA), urls.py (un solo router para /api/)
   movies/                 Lab 12: modelo Movie, serializador, vistas, fixture y pruebas
   catalog/                Lab 13: Category y Product, serializadores anidados, vistas, admin, pruebas
+  accounts/               Lab 14: ingreso (login), identidad (me) y salida (logout) con token
+  orders/                 Lab 14: Order y OrderItem, creación de pedidos, «mis pedidos», admin, pruebas
     management/commands/seed_catalog.py   Crea 3 categorías y 9 productos con imagen
   media/                  Imágenes subidas (no se sube a Git)
   requirements.txt
@@ -90,6 +93,9 @@ src/
     ProductCard/                Tarjeta de producto: imagen, categoría, precio, stock, editar/borrar (Lab 13)
     CategoryFilter/             Filtro por categoría con datos de la API (Lab 13)
     ProductGridSkeleton/        Esqueleto de carga del catálogo (Lab 13)
+    ProtectedRoute/             Pantallas que exigen sesión o staff (Lab 14)
+    UserMenu/                   Contador del carrito, usuario y "Log out" en la cabecera (Lab 14)
+    QuantityStepper/            Control − n + de cantidad (Lab 14)
     FormField/                  Etiqueta + campo + mensaje de error de la API (Lab 12)
     TableSkeleton/              Esqueleto de carga de la tabla (Lab 12)
     ErrorMessage/               Mensaje de error con botón para reintentar (Lab 11)
@@ -109,8 +115,16 @@ src/
     MovieFormPage/              Formulario de alta
     NotFoundPage/               Ruta desconocida
     CatalogPage/                Tienda: catálogo, filtro por categoría y borrado (Lab 13)
+    ProductDetailPage/          Detalle de producto y "Add to cart" (Lab 14)
+    CartPage/                   Carrito con total provisional y "Place order" (Lab 14)
+    LoginPage/                  Ingreso con formulario controlado (Lab 14)
+    MyOrdersPage/               Mis pedidos (protegida) (Lab 14)
     ProductFormPage/            Alta y edición de producto (Lab 13)
+  context/                Lab 14: AuthProvider (identidad) y CartProvider (carrito) encima de las rutas
   services/               Capa de servicios: lo único que habla con la API (Lab 13)
+    session.js            Token en memoria para la cabecera Authorization (Lab 14)
+    authService.js        login, me, logout (Lab 14)
+    orderService.js       list, get, create (Lab 14)
     apiClient.js          Axios con la dirección base en un solo sitio + apiRequest + errores
     productService.js     list, get, create, update, remove
     categoryService.js    list, get, create, update, remove
@@ -127,6 +141,9 @@ src/
   lib/
     adaptMovie.js         Patrón adaptador: datos crudos → modelo de la app (Lab 11)
     api.js                Petición simulada de estrenos (Lab 11)
+    cartReducer.js        Lógica pura del carrito: add, setQuantity, remove, clear (Lab 14)
+    storage.js            Lectura/escritura segura de localStorage (Lab 14)
+    adaptOrder.js / adaptUser.js   Adaptadores de pedidos y usuario (Lab 14)
     adaptProduct.js       Adaptadores de producto y categoría, cuerpo del formulario, precio en S/ (Lab 13)
   data/
     premieres.js          Estrenos en formato crudo de API (Lab 11)
@@ -140,11 +157,15 @@ docs/
   INFORME-LAB12.md        Informe del Lab 12
   INFORME-LAB13.md        Informe del Lab 13
   diagrams/catalog-er.png Diagrama del catálogo (Lab 13)
+  diagrams/orders-er.png  Diagrama de pedidos (Lab 14)
+  diagrams/cart-architecture.png  Dónde viven la identidad y el carrito (Lab 14)
+  INFORME-LAB14.md        Informe del Lab 14
   lab09-checklist.md      Cumplimiento del Lab 09
   lab10-checklist.md      Cumplimiento del Lab 10
   lab11-checklist.md      Cumplimiento del Lab 11
   lab12-checklist.md      Cumplimiento del Lab 12
   lab13-checklist.md      Cumplimiento del Lab 13
+  lab14-checklist.md      Cumplimiento del Lab 14
   evidence/
     jsx-errors.md         Errores JSX del Lab 09
     screenshots/          Capturas del Lab 09
@@ -211,6 +232,105 @@ Los componentes hijos no saben de dónde vienen los datos; solo usan lo que reci
 | `header.css`, `hero.css`, `movie-list.css`, `movie-card.css`, `footer.css` | Estilos de cada componente |
 
 La cuadrícula usa `repeat(auto-fit, minmax(...))`, así que pasa de cuatro columnas en escritorio a una en el celular.
+
+## Lab 14: componentes de la tienda (ingreso, carrito y pedidos)
+
+El trabajo está en la rama **`lab14`**, que parte de `lab13`. La tienda ya funciona de punta a punta: **ver productos → agregar al carrito → ingresar → crear el pedido → verlo en «mis pedidos»**.
+
+### Los cuatro componentes
+
+| Componente | Servidor (Django) | Cliente (React) |
+| --- | --- | --- |
+| **Base de datos** | `Order` (usuario, fecha, estado, total) y `OrderItem` (producto, cantidad, `unit_price` del momento) en la app `orders`; `Token` de `rest_framework.authtoken` | `localStorage`: `cinema-espiritu:session` (token + identidad) y `cinema-espiritu:cart` (carrito) |
+| **Rutas** | `/api/auth/login/`, `/api/auth/me/`, `/api/auth/logout/`, `/api/orders/`, `/api/orders/{id}/` | `/shop`, `/shop/products/:id`, `/cart`, `/login`, `/orders` 🔒, `/shop/new` 🔒 staff, `/shop/:id/edit` 🔒 staff |
+| **Vistas** | `LoginView`, `MeView`, `LogoutView`, `OrderViewSet` (`IsAuthenticated`), catálogo con `IsStaffOrReadOnly` | `AuthProvider`, `CartProvider`, `ProtectedRoute`, servicios `authService` y `orderService` |
+| **Plantillas / pantallas** | Admin: pedido con sus líneas en bloque (`TabularInline`) | `LoginPage`, `ProductDetailPage`, `CartPage`, `MyOrdersPage`, `UserMenu` en la cabecera |
+
+### Cómo levantarlo (después de bajar la rama `lab14`)
+
+```powershell
+# Terminal 1: API
+cd backend
+.\.venv\Scripts\Activate.ps1
+python manage.py migrate              # crea authtoken y orders
+python manage.py test                 # 37 pruebas (movies, catalog, accounts, orders)
+python manage.py runserver
+```
+
+Luego, en `http://127.0.0.1:8000/admin/`, crea **dos usuarios de prueba** (Users → Add user) con las credenciales acordadas en clase. Para probar la última unidad, deja un producto con `stock = 1` (por ejemplo *Midnight Train T-Shirt*).
+
+```powershell
+# Terminal 2: React
+npm run dev                           # http://localhost:5173/shop
+```
+
+### Ingreso (punto de entrada de la API)
+
+| Petición | Respuesta |
+| --- | --- |
+| `POST /api/auth/login/` con `{"username","password"}` correctos | **200** `{"token": "…40 caracteres…", "user": {"id","username","full_name","email","is_staff"}}` |
+| Contraseña o usuario incorrectos (o usuario inactivo) | **401** `{"detail": "Invalid username or password."}` |
+| Falta un campo | **400** `{"username": ["This field may not be blank."], …}` |
+| `GET /api/auth/me/` sin token | **401** `{"detail": "Authentication credentials were not provided."}` |
+| `GET /api/auth/me/` con `Authorization: Token <key>` | **200** con la identidad |
+| `POST /api/auth/logout/` con token | **204**: el token se borra y deja de servir |
+
+La vista usa `authenticate()` de Django, así que valida contra el mismo sistema que el admin (contraseñas con hash y usuarios activos).
+
+Prueba desde un cliente REST (PowerShell):
+
+```powershell
+$body = @{ username = "<usuario>"; password = "<contraseña>" } | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/auth/login/ -ContentType "application/json" -Body $body
+```
+
+### Identidad en el cliente
+
+- `AuthProvider` guarda `{ token, user }` en el estado de React **y** en `localStorage`, así que cualquier pantalla sabe quién está dentro con `useAuth()`, incluso después de recargar.
+- `services/session.js` tiene el token en memoria y un interceptor de Axios (`apiClient.js`) lo envía como `Authorization: Token <key>`.
+- **La identidad no se vuelve a consultar en cada pantalla:** basta con la respuesta del login. Si el token deja de valer (logout en otra pestaña o borrado en el admin), la primera respuesta 401 cierra la sesión y la pantalla de ingreso avisa «Your session ended».
+- La cabecera muestra el nombre del usuario, **My orders** y **Log out**. Salir llama a `/api/auth/logout/` y borra la sesión del navegador.
+
+### Dónde vive el carrito y por qué ahí
+
+![Arquitectura](docs/diagrams/cart-architecture.png)
+
+- **En `CartProvider`, encima de `<Routes>` (en `main.jsx`)**. La cabecera (contador), el catálogo, el detalle y la pantalla del carrito son hermanos; su ancestro común es el proveedor. Al cambiar de ruta se desmonta la página, pero el proveedor no, así que **todas las pantallas leen el mismo carrito**.
+- **La lógica está en un reducer puro** (`lib/cartReducer.js`): `add`, `setQuantity`, `remove`, `clear` y `updateStock`. Limita cada cantidad a `1..stock` y junta las líneas repetidas.
+- **Persistencia en `localStorage`** (`cinema-espiritu:cart`): el estado inicial se lee del navegador antes del primer render y cada cambio se guarda. **El carrito sobrevive a recargar la página**, y el evento `storage` lo sincroniza entre pestañas.
+- **No vive en el servidor** porque se puede armar sin iniciar sesión. El servidor solo lo recibe al crear el pedido.
+- **El total del carrito es provisional**: usa el precio que se vio. El total real lo calcula el servidor.
+
+### Pedidos
+
+| Petición | Qué hace |
+| --- | --- |
+| `POST /api/orders/` con `{"items": [{"product_id", "quantity"}]}` | Junta productos repetidos, toma **el precio de la base de datos** (ignora cualquier precio que mande el cliente), descuenta el stock, calcula el total y responde **201** con el pedido en estado `pending` |
+| Stock insuficiente | **409** `{"detail": "Not enough stock for “…” (asked 1, left 0).", "unavailable": [{"product_id","name","requested","available"}]}`; no se descuenta nada |
+| `GET /api/orders/` | Solo los pedidos del usuario del token («mis pedidos»); 3 consultas SQL sin importar cuántos haya |
+| `GET /api/orders/{id}/` de otro usuario | **404** |
+| Cualquiera sin token | **401** (ocultar la pantalla en React no basta: la API también está protegida) |
+
+### Caso de la última unidad
+
+Con *Midnight Train T-Shirt* en `stock = 1`, dos clientes la tienen en el carrito:
+
+1. **Cliente 1** crea el pedido → **201**, el stock queda en 0 y el pedido aparece en «mis pedidos».
+2. **Cliente 2** crea el pedido después → **409** «Not enough stock for “Midnight Train T-Shirt” (asked 1, left 0)». La interfaz muestra el aviso rojo, marca la línea con «Sold out: remove it to continue», desactiva **Place order** y **conserva el carrito**.
+
+### ¿Cuándo se descuenta el stock?
+
+**Al crear el pedido**, no al pagarlo. Así nadie puede comprar algo que ya se reservó para otro, y el cliente sabe de inmediato si hay stock. Lo malo es que un pedido abandonado deja unidades reservadas. Cuando llegue la pasarela de pago (semana 16) haría falta **cancelar los pedidos `pending` vencidos** (por ejemplo, después de 30 minutos) y devolver su stock. Descontar al pagar evitaría esas reservas, pero dos clientes podrían pagar la misma última unidad y habría que devolverle el dinero a uno.
+
+**Si dos pedidos llegan a la vez:** leer el stock, compararlo y luego restarlo en Python tiene una carrera (los dos leen 1 y los dos restan). Por eso el descuento es **una sola sentencia condicional en la base de datos**:
+
+```python
+updated = Product.objects.filter(pk=product.pk, stock__gte=quantity).update(stock=F('stock') - quantity)
+```
+
+Si el otro pedido ya tomó la unidad, el `UPDATE` afecta 0 filas y el pedido falla con 409. Todo va dentro de `transaction.atomic()`, así que si una línea falla se deshacen las anteriores. Con SQLite las escrituras ya se hacen una por una. En PostgreSQL esto también es seguro, porque la fila queda bloqueada durante el `UPDATE`. Además, se podría usar `select_for_update()` o una restricción `CHECK (stock >= 0)`.
+
+Detalle en el [informe del Lab 14](docs/INFORME-LAB14.md) y el [checklist](docs/lab14-checklist.md).
 
 ## Lab 13: estructura de comercio electrónico
 

@@ -3,6 +3,7 @@ import tempfile
 from decimal import Decimal
 from io import BytesIO
 
+from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.test import override_settings
@@ -36,6 +37,8 @@ class CatalogApiTests(APITestCase):
             category=self.snacks, name='Large Popcorn', price=Decimal('18.50'), stock=10
         )
         Product.objects.create(category=self.drinks, name='Large Soda', price=Decimal('12.00'), stock=0)
+        self.staff = get_user_model().objects.create_user('staff', password='x-test-only-1', is_staff=True)
+        self.client.force_authenticate(self.staff)
 
     def test_product_list_nests_the_category(self):
         response = self.client.get('/api/products/')
@@ -47,6 +50,7 @@ class CatalogApiTests(APITestCase):
         self.assertTrue(popcorn['is_available'])
 
     def test_product_list_uses_a_single_query(self):
+        self.client.force_authenticate(None)
         with self.assertNumQueries(1):
             self.client.get('/api/products/')
 
@@ -98,6 +102,15 @@ class CatalogApiTests(APITestCase):
     def test_category_with_products_cannot_be_deleted(self):
         response = self.client.delete(f'/api/categories/{self.snacks.id}/')
         self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+
+    def test_only_staff_can_change_the_catalog(self):
+        customer = get_user_model().objects.create_user('customer', password='x-test-only-2')
+        payload = {'name': 'Nachos', 'price': '16.00', 'stock': 5, 'category_id': self.snacks.id}
+        self.client.force_authenticate(None)
+        self.assertEqual(self.client.get('/api/products/').status_code, status.HTTP_200_OK)
+        self.assertEqual(self.client.post('/api/products/', payload, format='json').status_code, status.HTTP_401_UNAUTHORIZED)
+        self.client.force_authenticate(customer)
+        self.assertEqual(self.client.delete(f'/api/products/{self.popcorn.id}/').status_code, status.HTTP_403_FORBIDDEN)
 
     def test_seed_command_creates_catalog_with_images(self):
         call_command('seed_catalog', verbosity=0)
