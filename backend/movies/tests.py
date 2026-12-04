@@ -1,5 +1,6 @@
 from django.test import override_settings
 from rest_framework import status
+from django.contrib.auth import get_user_model
 from rest_framework.test import APITestCase
 
 from .models import Movie
@@ -16,6 +17,8 @@ class MovieApiTests(APITestCase):
         self.movie = Movie.objects.create(
             name='Beyond Orion', age_rating='PG-13', score=84, show_times='14:00 17:00'
         )
+        # Lab 15: changing movies is for staff only.
+        self.client.force_authenticate(get_user_model().objects.create_user('staff', password='x-test-only', is_staff=True))
 
     def test_list_returns_movies_with_adapter_field_names(self):
         response = self.client.get(self.url)

@@ -2,8 +2,8 @@ from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from rest_framework import status
-from rest_framework.authtoken.models import Token
 from rest_framework.test import APITestCase
+from rest_framework_simplejwt.tokens import AccessToken
 
 from catalog.models import Category, Product
 
@@ -24,8 +24,7 @@ class OrderApiTests(APITestCase):
         self.login(self.ana)
 
     def login(self, user):
-        token, _ = Token.objects.get_or_create(user=user)
-        self.client.credentials(HTTP_AUTHORIZATION=f'Token {token.key}')
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(user)}')
 
     def order(self, *lines):
         items = [{'product_id': product.id, 'quantity': quantity} for product, quantity in lines]
@@ -46,6 +45,19 @@ class OrderApiTests(APITestCase):
         self.assertEqual(response.data['items'][0]['unit_price'], '18.50')
         self.popcorn.refresh_from_db()
         self.assertEqual(self.popcorn.stock, 8)
+
+    def test_manipulated_total_and_prices_are_ignored(self):
+        # Lab 15, step 8: a client that sends its own total and prices.
+        response = self.client.post(URL, {
+            'total': '0.01',
+            'status': 'paid',
+            'items': [{'product_id': self.popcorn.id, 'quantity': 3, 'unit_price': '0.01', 'price': '0.01'}],
+        }, format='json')
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        order = Order.objects.get(pk=response.data['id'])
+        self.assertEqual(order.total, Decimal('55.50'))  # 3 × 18.50 from the database
+        self.assertEqual(order.status, 'pending')
+        self.assertEqual(order.items.get().unit_price, Decimal('18.50'))
 
     def test_unit_price_is_kept_when_the_product_price_changes(self):
         response = self.order((self.popcorn, 1))
@@ -99,5 +111,5 @@ class OrderApiTests(APITestCase):
     def test_my_orders_list_uses_constant_queries(self):
         for _ in range(3):
             self.order((self.popcorn, 1))
-        with self.assertNumQueries(3):  # token with its user, orders, lines with their products
+        with self.assertNumQueries(3):  # user of the JWT, orders, lines with their products
             self.client.get(URL)

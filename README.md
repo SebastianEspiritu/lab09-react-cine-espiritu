@@ -1,6 +1,6 @@
-# Cinema Espiritu — Laboratorios 09 a 14
+# Cinema Espiritu — Laboratorios 09 a 15
 
-Cartelera de cine hecha con React, JSX y Vite para el curso **Desarrollo de Aplicaciones Empresariales** (sección 4-C24-B). El proyecto es acumulativo: el **Lab 09** armó la cartelera con componentes y props; el **Lab 10** le agrega un botón reutilizable, favoritas que se guardan en el navegador y un buscador con retardo; el **Lab 11** (rama `lab11`) añade comunicación entre componentes hermanos, hooks propios, un adaptador de datos, avisos emergentes y una sección de estrenos con estados de carga y de error; el **Lab 12** (rama `lab12`) conecta la app con una API de Django (carpeta `backend/`) mediante Axios, con CORS, listado, alta y borrado; el **Lab 13** (rama `lab13`) agrega la tienda del cine (snacks, bebidas y merchandising): app `catalog` en Django con categorías y productos anidados, y una capa de servicios en React; el **Lab 14** (rama `lab14`) agrega usuarios con token, carrito compartido y persistente, y pedidos que el servidor calcula. Las películas, los afiches SVG y los datos de contacto son ficticios.
+Cartelera de cine hecha con React, JSX y Vite para el curso **Desarrollo de Aplicaciones Empresariales** (sección 4-C24-B). El proyecto es acumulativo: el **Lab 09** armó la cartelera con componentes y props; el **Lab 10** le agrega un botón reutilizable, favoritas que se guardan en el navegador y un buscador con retardo; el **Lab 11** (rama `lab11`) añade comunicación entre componentes hermanos, hooks propios, un adaptador de datos, avisos emergentes y una sección de estrenos con estados de carga y de error; el **Lab 12** (rama `lab12`) conecta la app con una API de Django (carpeta `backend/`) mediante Axios, con CORS, listado, alta y borrado; el **Lab 13** (rama `lab13`) agrega la tienda del cine (snacks, bebidas y merchandising): app `catalog` en Django con categorías y productos anidados, y una capa de servicios en React; el **Lab 14** (rama `lab14`) agrega usuarios con token, carrito compartido y persistente, y pedidos que el servidor calcula; el **Lab 15** (rama `lab15`) cambia a JWT con caducidad y refresco, ajusta los permisos de cada recurso y documenta una auditoría de seguridad. Las películas, los afiches SVG y los datos de contacto son ficticios.
 
 **Autor:** Sebastián Espíritu
 
@@ -25,6 +25,7 @@ Cartelera de cine hecha con React, JSX y Vite para el curso **Desarrollo de Apli
 
    | Rama | Contenido |
    | --- | --- |
+   | `lab15` | Lab 15: seguridad — JWT, permisos por recurso, variables de entorno y auditoría (ver [Lab 15](#lab-15-seguridad-de-la-tienda)) |
    | `lab14` | Lab 14: ingreso con token, carrito, pedidos y «mis pedidos» (ver [Lab 14](#lab-14-componentes-de-la-tienda-ingreso-carrito-y-pedidos)) |
    | `lab13` | Lab 13: tienda (catálogo con categorías y productos) en Django + capa de servicios en React (ver [Lab 13](#lab-13-estructura-de-comercio-electrónico)) |
    | `lab12` | Lab 12: API de Django en `backend/` + React consumiéndola con Axios (ver [cómo levantar los dos lados](#lab-12-servicios-web-django--react-con-axios)) |
@@ -122,10 +123,9 @@ src/
     ProductFormPage/            Alta y edición de producto (Lab 13)
   context/                Lab 14: AuthProvider (identidad) y CartProvider (carrito) encima de las rutas
   services/               Capa de servicios: lo único que habla con la API (Lab 13)
-    session.js            Token en memoria para la cabecera Authorization (Lab 14)
     authService.js        login, me, logout (Lab 14)
     orderService.js       list, get, create (Lab 14)
-    apiClient.js          Axios con la dirección base en un solo sitio + apiRequest + errores
+    apiClient.js          Axios: dirección base, apiRequest, errores y (Lab 15) tokens JWT + interceptores
     productService.js     list, get, create, update, remove
     categoryService.js    list, get, create, update, remove
     movieService.js       list, create, remove (películas del Lab 12)
@@ -160,6 +160,8 @@ docs/
   diagrams/orders-er.png  Diagrama de pedidos (Lab 14)
   diagrams/cart-architecture.png  Dónde viven la identidad y el carrito (Lab 14)
   INFORME-LAB14.md        Informe del Lab 14
+  AUDITORIA-LAB15.md      Auditoría de seguridad del Lab 15
+  lab15-checklist.md      Cumplimiento del Lab 15
   lab09-checklist.md      Cumplimiento del Lab 09
   lab10-checklist.md      Cumplimiento del Lab 10
   lab11-checklist.md      Cumplimiento del Lab 11
@@ -232,6 +234,90 @@ Los componentes hijos no saben de dónde vienen los datos; solo usan lo que reci
 | `header.css`, `hero.css`, `movie-list.css`, `movie-card.css`, `footer.css` | Estilos de cada componente |
 
 La cuadrícula usa `repeat(auto-fit, minmax(...))`, así que pasa de cuatro columnas en escritorio a una en el celular.
+
+## Lab 15: seguridad de la tienda
+
+El trabajo está en la rama **`lab15`**, que parte de `lab14`.
+
+### Qué cambió
+
+| Tema | Antes (Lab 14) | Ahora (Lab 15) |
+| --- | --- | --- |
+| Token | `authtoken`, **no caducaba** | **JWT**: access de 5 min + refresh de 24 h, con rotación y lista negra |
+| Cabecera | `Authorization: Token …` | `Authorization: Bearer …` |
+| Permiso por defecto | `AllowAny` | `IsAuthenticated`; lo público se abre de forma explícita |
+| Películas (API del Lab 12) | **Cualquiera podía crear y borrar** | Lectura pública; escritura solo staff |
+| Token en el navegador | Token en `localStorage` junto al usuario | Access **solo en memoria** dentro de `apiClient.js`; refresh en una sola clave; el contexto guarda solo la identidad |
+| Caducidad | 401 → cerrar sesión | 401 → **refresco automático** y reintento → si falla, ir a `/login` |
+| Ingreso | Sin límite | 5 intentos por minuto (429) |
+| Imágenes | Sin límite de tamaño | Máximo 2 MB |
+| Producción | — | Con `DEBUG=False` no arranca con la clave de ejemplo; cabeceras de seguridad y cookies `Secure` |
+
+### Instalar y levantar
+
+```powershell
+cd backend
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt       # agrega djangorestframework-simplejwt
+python manage.py migrate              # tablas de la lista negra de tokens
+python manage.py test                 # 46 pruebas (la matriz de permisos agrega 19 casos)
+python manage.py runserver
+```
+
+Revisa que tu `backend/.env` tenga las variables nuevas de `.env.example`; si no están, se usan valores por defecto seguros. React: `npm run dev`.
+
+### Rutas de autenticación
+
+| Petición | Respuesta |
+| --- | --- |
+| `POST /api/auth/token/` `{"username","password"}` | **200** `{"access","refresh","user"}` · 401 credenciales incorrectas · 400 faltan campos · 429 demasiados intentos |
+| `POST /api/auth/token/refresh/` `{"refresh"}` | **200** `{"access","refresh"}` (el refresh anterior queda en la lista negra) · 401 si caducó o ya se usó |
+| `GET /api/auth/me/` con `Bearer` | **200** identidad · 401 sin token, con token caducado o alterado |
+| `POST /api/auth/logout/` `{"refresh"}` con `Bearer` | **205**: el refresh entra a la lista negra |
+
+Prueba con un cliente REST (PowerShell):
+
+```powershell
+$login = Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/auth/token/ -ContentType "application/json" `
+  -Body (@{ username = "<usuario>"; password = "<contraseña>" } | ConvertTo-Json)
+# Sin token → 401
+Invoke-WebRequest http://127.0.0.1:8000/api/orders/ -SkipHttpErrorCheck | Select-Object StatusCode
+# Con token → 200
+Invoke-WebRequest http://127.0.0.1:8000/api/orders/ -Headers @{ Authorization = "Bearer $($login.access)" } | Select-Object StatusCode
+```
+
+### Permisos por recurso
+
+| Recurso | Anónimo | Cliente con token | Staff |
+| --- | --- | --- | --- |
+| `GET` productos, categorías y películas | ✅ 200 | ✅ 200 | ✅ 200 |
+| `POST/PATCH/DELETE` productos, categorías y películas | ❌ 401 | ❌ **403** | ✅ |
+| `GET/POST` pedidos | ❌ 401 | ✅ solo los suyos | ✅ solo los suyos |
+| Pedido de otro usuario | ❌ 401 | ❌ **404** | ❌ 404 |
+| `PATCH/DELETE` pedidos | ❌ 401 | ❌ 405 | ❌ 405 (se gestionan en el admin) |
+
+La tabla completa se comprueba desde fuera, por HTTP, en `backend/accounts/test_permissions.py`.
+
+### El token en el cliente
+
+- Todo vive en **`src/services/apiClient.js`**: `setSessionTokens`, `clearSessionTokens` y los interceptores. Ningún componente, hook ni contexto lee el token, y nunca se escribe en la consola.
+- **El access token está solo en memoria**, así que al recargar se pierde. El refresh está en `localStorage` (`cinema-espiritu:refresh`) para recuperar la sesión. El contexto guarda solo la identidad (`cinema-espiritu:user`), que no es secreta.
+- **Interceptor de petición:** agrega `Authorization: Bearer <access>` a todas las peticiones.
+- **Interceptor de respuesta:** ante un 401, hace **un solo** `POST /auth/token/refresh/` (compartido si fallan varias peticiones a la vez), guarda el par nuevo y repite la petición. Si el refresh tampoco vale, borra los tokens y `AuthProvider` lleva a `/login` («Your session expired»). Después de ingresar, vuelve a la pantalla donde estaba.
+- **Pendiente:** llevar el refresh a una cookie httpOnly (ver la auditoría).
+
+### Variables de entorno
+
+| Dónde | Variable | Para qué |
+| --- | --- | --- |
+| `backend/.env` | `DJANGO_SECRET_KEY` | Clave de Django (y de firma JWT); con `DEBUG=False` no se acepta la de ejemplo |
+| `backend/.env` | `DJANGO_DEBUG`, `DJANGO_ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS` | Cambian entre máquinas |
+| `backend/.env` | `JWT_ACCESS_MINUTES`, `JWT_REFRESH_HOURS`, `LOGIN_THROTTLE_RATE`, `DJANGO_ADMIN_URL`, `MAX_PRODUCT_IMAGE_MB` | Ajustes de seguridad |
+| `.env.local` (React) | `VITE_API_URL` | **Solo la dirección del API.** Todo lo que empieza con `VITE_` se empaqueta en el JavaScript que descarga el navegador: ahí nunca va un secreto |
+
+### Auditoría
+
+La auditoría completa, con **27 comprobaciones**, está en [docs/AUDITORIA-LAB15.md](docs/AUDITORIA-LAB15.md): qué se encontró, qué se corrigió y qué queda pendiente.
 
 ## Lab 14: componentes de la tienda (ingreso, carrito y pedidos)
 

@@ -1,3 +1,4 @@
+from django.conf import settings
 from rest_framework import serializers
 
 from .models import Category, Product
@@ -57,3 +58,10 @@ class ProductSerializer(serializers.ModelSerializer):
         if len(name) < 2:
             raise serializers.ValidationError('The name must have at least 2 characters.')
         return name
+
+    def validate_image(self, image):
+        # Lab 15: limit uploads (Pillow already rejects files that aren't images).
+        limit_mb = settings.MAX_PRODUCT_IMAGE_MB
+        if image and image.size > limit_mb * 1024 * 1024:
+            raise serializers.ValidationError(f'The image must be {limit_mb} MB or smaller.')
+        return image

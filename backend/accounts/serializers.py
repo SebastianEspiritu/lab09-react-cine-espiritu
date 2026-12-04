@@ -1,5 +1,6 @@
-from django.contrib.auth import authenticate, get_user_model
+from django.contrib.auth import get_user_model
 from rest_framework import serializers
+from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -16,20 +17,18 @@ class UserSerializer(serializers.ModelSerializer):
         return user.get_full_name() or user.username
 
 
-class CredentialsSerializer(serializers.Serializer):
-    """Username and password, checked against Django's authentication system."""
-
-    username = serializers.CharField(max_length=150, trim_whitespace=True)
-    password = serializers.CharField(max_length=128, trim_whitespace=False, style={'input_type': 'password'})
+class LoginSerializer(TokenObtainPairSerializer):
+    """
+    Credentials (username + password) checked by Django's authenticate().
+    Answers the JWT pair and the identity, so the client doesn't need a second
+    request to know who logged in.
+    """
 
     def validate(self, attrs):
-        user = authenticate(
-            request=self.context.get('request'),
-            username=attrs['username'],
-            password=attrs['password'],
-        )
-        # authenticate() also returns None for inactive users.
-        if user is None:
-            raise serializers.ValidationError('Invalid username or password.', code='authorization')
-        attrs['user'] = user
-        return attrs
+        data = super().validate(attrs)  # → {'refresh': '…', 'access': '…'}
+        data['user'] = UserSerializer(self.user).data
+        return data
+
+
+class LogoutSerializer(serializers.Serializer):
+    refresh = serializers.CharField()

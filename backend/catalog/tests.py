@@ -112,6 +112,14 @@ class CatalogApiTests(APITestCase):
         self.client.force_authenticate(customer)
         self.assertEqual(self.client.delete(f'/api/products/{self.popcorn.id}/').status_code, status.HTTP_403_FORBIDDEN)
 
+    def test_image_bigger_than_the_limit_is_rejected(self):
+        big = png_file('big.png')
+        big = SimpleUploadedFile('big.png', big.read() + b'\0' * (2 * 1024 * 1024), content_type='image/png')
+        with override_settings(MAX_PRODUCT_IMAGE_MB=2):
+            response = self.client.patch(f'/api/products/{self.popcorn.id}/', {'image': big}, format='multipart')
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('2 MB', str(response.data['image']))
+
     def test_seed_command_creates_catalog_with_images(self):
         call_command('seed_catalog', verbosity=0)
         call_command('seed_catalog', verbosity=0)  # idempotent

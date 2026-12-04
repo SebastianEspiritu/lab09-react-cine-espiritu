@@ -1,7 +1,10 @@
 import { Link, NavLink } from 'react-router-dom'
+import useAuth from '../../hooks/useAuth.js'
 import UserMenu from '../UserMenu/UserMenu.jsx'
 
 function Header({ favoritesCount }) {
+  const { user } = useAuth()
+
   return (
     <header className="site-header" id="home">
       <a className="skip-link" href="#main-content">Skip to content</a>
@@ -20,7 +23,7 @@ function Header({ favoritesCount }) {
             <li><Link to="/#now-showing">Now showing</Link></li>
             <li><a href="#contact">Contact</a></li>
             <li><NavLink to="/shop">Shop</NavLink></li>
-            <li><NavLink to="/manage">Manage movies</NavLink></li>
+            {user?.isStaff && <li><NavLink to="/manage">Manage movies</NavLink></li>}
             <li>
               <span className="favorites-badge" aria-live="polite">
                 <span className="visually-hidden">Saved: </span>

@@ -67,8 +67,9 @@ function App() {
       <main className="container main-content" id="main-content" tabIndex={-1}>
         <Routes>
           <Route path="/" element={<HomePage favoriteIds={favoriteIds} onToggleFavorite={toggleFavorite} />} />
-          <Route path="/manage" element={<MoviesPage onNotify={showToast} onMovieDeleted={forgetFavorite} />} />
-          <Route path="/manage/new" element={<MovieFormPage onNotify={showToast} />} />
+          {/* Lab 15: changing movies is staff-only in the API, so the screens are too */}
+          <Route path="/manage" element={<ProtectedRoute requireStaff><MoviesPage onNotify={showToast} onMovieDeleted={forgetFavorite} /></ProtectedRoute>} />
+          <Route path="/manage/new" element={<ProtectedRoute requireStaff><MovieFormPage onNotify={showToast} /></ProtectedRoute>} />
           {/* Shop (Lab 13 + 14) */}
           <Route path="/shop" element={<CatalogPage onNotify={showToast} />} />
           <Route path="/shop/products/:productId" element={<ProductDetailPage onNotify={showToast} />} />

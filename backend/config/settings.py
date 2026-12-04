@@ -5,6 +5,7 @@ Secrets and environment-specific values are read from environment variables
 (loaded from backend/.env). Nothing sensitive is written in this file.
 """
 import os
+from datetime import timedelta
 from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
@@ -21,6 +22,13 @@ def env_list(name, default=''):
     return [item.strip() for item in raw_value.split(',') if item.strip()]
 
 
+def env_int(name, default):
+    try:
+        return int(os.environ.get(name, default))
+    except ValueError as error:
+        raise ImproperlyConfigured(f'{name} must be a whole number.') from error
+
+
 SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY')
 if not SECRET_KEY:
     raise ImproperlyConfigured(
@@ -28,6 +36,14 @@ if not SECRET_KEY:
     )
 
 DEBUG = os.environ.get('DJANGO_DEBUG', 'False').lower() == 'true'
+
+# Lab 15: the example key is only acceptable on a developer machine.
+if not DEBUG and (SECRET_KEY.startswith('change-me') or len(SECRET_KEY) < 40):
+    raise ImproperlyConfigured(
+        'With DJANGO_DEBUG=False the DJANGO_SECRET_KEY must be a real random value '
+        '(50+ characters). Generate one with: python -c "from django.core.management.utils '
+        'import get_random_secret_key as k; print(k())"'
+    )
 
 ALLOWED_HOSTS = env_list('DJANGO_ALLOWED_HOSTS', '127.0.0.1,localhost')
 
@@ -41,7 +57,7 @@ INSTALLED_APPS = [
     # Third party
     'corsheaders',
     'rest_framework',
-    'rest_framework.authtoken',
+    'rest_framework_simplejwt.token_blacklist',  # Lab 15: logout and rotation
     # Local
     'movies',
     'catalog',
@@ -119,12 +135,43 @@ REST_FRAMEWORK = {
         'rest_framework.renderers.JSONRenderer',
         'rest_framework.renderers.BrowsableAPIRenderer',
     ],
-    # Lab 14: the React client sends "Authorization: Token <key>".
-    # (Week 15 replaces TokenAuthentication with JWT.)
+    # Lab 15: JWT in "Authorization: Bearer <access>". The API no longer accepts
+    # session cookies, so it has no CSRF surface.
     'DEFAULT_AUTHENTICATION_CLASSES': [
-        'rest_framework.authentication.TokenAuthentication',
-        'rest_framework.authentication.SessionAuthentication',  # browsable API after /admin/ login
+        'rest_framework_simplejwt.authentication.JWTAuthentication',
     ],
-    # Each view declares who may use it: public reads, staff writes, orders for logged-in users.
-    'DEFAULT_PERMISSION_CLASSES': ['rest_framework.permissions.AllowAny'],
+    # Closed by default: a view that forgets its permission requires a token.
+    # Public resources open themselves explicitly (catalog and movie reads, login).
+    'DEFAULT_PERMISSION_CLASSES': ['rest_framework.permissions.IsAuthenticated'],
+    # Brute force protection on the login (ScopedRateThrottle in the token view).
+    'DEFAULT_THROTTLE_RATES': {
+        'login': os.environ.get('LOGIN_THROTTLE_RATE', '5/min'),
+    },
 }
+
+# --- JWT (djangorestframework-simplejwt) ------------------------------------
+SIMPLE_JWT = {
+    # Short-lived access token; the client renews it with the refresh token.
+    'ACCESS_TOKEN_LIFETIME': timedelta(minutes=env_int('JWT_ACCESS_MINUTES', 5)),
+    'REFRESH_TOKEN_LIFETIME': timedelta(hours=env_int('JWT_REFRESH_HOURS', 24)),
+    # Each refresh returns a new refresh token and blacklists the old one.
+    'ROTATE_REFRESH_TOKENS': True,
+    'BLACKLIST_AFTER_ROTATION': True,
+    'UPDATE_LAST_LOGIN': True,
+    'AUTH_HEADER_TYPES': ('Bearer',),
+    'SIGNING_KEY': os.environ.get('JWT_SIGNING_KEY', SECRET_KEY),
+}
+
+# --- Uploads -----------------------------------------------------------------
+MAX_PRODUCT_IMAGE_MB = env_int('MAX_PRODUCT_IMAGE_MB', 2)
+
+# --- Production hardening (only when DEBUG is off) ---------------------------
+if not DEBUG:
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    SECURE_REFERRER_POLICY = 'same-origin'
+    X_FRAME_OPTIONS = 'DENY'
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_SSL_REDIRECT = os.environ.get('DJANGO_SECURE_SSL_REDIRECT', 'True').lower() == 'true'
+    SECURE_HSTS_SECONDS = env_int('DJANGO_HSTS_SECONDS', 0)  # raise it once HTTPS works
+    CSRF_TRUSTED_ORIGINS = env_list('CSRF_TRUSTED_ORIGINS')

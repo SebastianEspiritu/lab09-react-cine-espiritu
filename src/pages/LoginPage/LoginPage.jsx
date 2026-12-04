@@ -51,7 +51,7 @@ function LoginPage({ onNotify }) {
         </p>
 
         {sessionExpired && !error && (
-          <div className="alert alert--info" role="status"><p>Your session ended. Please log in again.</p></div>
+          <div className="alert alert--info" role="status"><p>Your session expired. Please log in again.</p></div>
         )}
         {error && (
           <div className="alert alert--danger" role="alert">

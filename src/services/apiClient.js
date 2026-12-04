@@ -1,5 +1,4 @@
 import axios from 'axios'
-import { getToken, notifyUnauthorized } from './session.js'
 
 // The API base URL lives here and nowhere else. Change it with VITE_API_URL.
 export const API_BASE_URL = (import.meta.env.VITE_API_URL ?? 'http://127.0.0.1:8000/api').replace(/\/+$/, '')
@@ -10,19 +9,123 @@ const apiClient = axios.create({
   headers: { Accept: 'application/json' },
 })
 
-// Lab 14: requests that need identity carry the token. The public catalog
-// ignores the header, so it is simply added whenever there is a session.
+// ---------------------------------------------------------------------------
+// Lab 15: JWT. The tokens live HERE and nowhere else: no component, hook or
+// context reads them, and they are never written to the console.
+//  - access token: only in memory (lost on reload; lives 5 minutes).
+//  - refresh token: in localStorage, so a reload can ask for a new access
+//    token. (Pending improvement: an httpOnly cookie, out of reach of scripts.)
+// ---------------------------------------------------------------------------
+const REFRESH_STORAGE_KEY = 'cinema-espiritu:refresh'
+const AUTH_PATHS = ['/auth/token/', '/auth/token/refresh/']
+
+let accessToken = null
+let refreshPromise = null
+let sessionExpiredHandler = null
+
+function readRefreshToken() {
+  try {
+    return localStorage.getItem(REFRESH_STORAGE_KEY)
+  } catch {
+    return null
+  }
+}
+
+function writeRefreshToken(token) {
+  try {
+    if (token) localStorage.setItem(REFRESH_STORAGE_KEY, token)
+    else localStorage.removeItem(REFRESH_STORAGE_KEY)
+  } catch {
+    // Without storage the session lasts until the page is reloaded.
+  }
+}
+
+// Called by authService after a successful login.
+export function setSessionTokens({ access, refresh }) {
+  accessToken = access
+  writeRefreshToken(refresh)
+}
+
+export function clearSessionTokens() {
+  accessToken = null
+  writeRefreshToken(null)
+}
+
+export function getRefreshToken() {
+  return readRefreshToken()
+}
+
+export function hasSession() {
+  return Boolean(accessToken || readRefreshToken())
+}
+
+// AuthProvider registers what to do when the session can't be renewed.
+export function onSessionExpired(handler) {
+  sessionExpiredHandler = handler
+  return () => {
+    if (sessionExpiredHandler === handler) sessionExpiredHandler = null
+  }
+}
+
+// One refresh at a time: if three requests get 401 together, they all wait
+// for the same POST /auth/token/refresh/. The refresh token is read from
+// storage each time, so tabs share the latest one (it rotates on every use).
+function refreshAccessToken() {
+  if (!refreshPromise) {
+    const refresh = readRefreshToken()
+    refreshPromise = (refresh
+      ? axios.post(`${API_BASE_URL}/auth/token/refresh/`, { refresh }, { timeout: 15000 })
+      : Promise.reject(new Error('No refresh token')))
+      .then(({ data }) => {
+        setSessionTokens({ access: data.access, refresh: data.refresh ?? refresh })
+        return data.access
+      })
+      .finally(() => {
+        refreshPromise = null
+      })
+  }
+  return refreshPromise
+}
+
+// Every request carries "Authorization: Bearer <access>" when there is one.
+// Components never add it themselves.
 apiClient.interceptors.request.use((config) => {
-  const token = getToken()
-  if (token) config.headers.Authorization = `Token ${token}`
+  if (accessToken && !AUTH_PATHS.includes(config.url)) {
+    config.headers.Authorization = `Bearer ${accessToken}`
+  }
   return config
 })
 
-// A 401 to a request that carried our token means the token is no longer
-// valid (logged out elsewhere, deleted in the admin): close the session.
-apiClient.interceptors.response.use(undefined, (error) => {
-  if (error.response?.status === 401 && error.config?.headers?.Authorization) notifyUnauthorized()
-  return Promise.reject(error)
+// Expiration: on 401, try ONE refresh and repeat the request. If the refresh
+// is not valid either, close the session (AuthProvider sends the user to the
+// login screen).
+apiClient.interceptors.response.use(undefined, async (error) => {
+  const { config, response } = error
+  const isAuthCall = AUTH_PATHS.includes(config?.url)
+
+  if (response?.status !== 401 || !config || config._retried || isAuthCall) {
+    return Promise.reject(error)
+  }
+
+  if (!readRefreshToken()) {
+    // A request with an old access token but no way to renew it.
+    if (config.headers?.Authorization) {
+      clearSessionTokens()
+      sessionExpiredHandler?.()
+    }
+    return Promise.reject(error)
+  }
+
+  try {
+    const newAccess = await refreshAccessToken()
+    config._retried = true
+    config.headers.Authorization = `Bearer ${newAccess}`
+    return apiClient.request(config)
+  } catch {
+    clearSessionTokens()
+    sessionExpiredHandler?.()
+    return Promise.reject(error)
+  }
 })
 
 // Error the components receive: a readable message, the HTTP status (if any)
@@ -78,6 +181,10 @@ export function toApiError(error, fieldNames = {}) {
       ? general.join(' ')
       : 'The API rejected the data (400 Bad Request). Check the highlighted fields.'
     return new ApiError(message, { status, fieldErrors, cause: error })
+  }
+
+  if (status === 429) {
+    return new ApiError('Too many attempts. Wait a minute and try again (429).', { status, cause: error })
   }
 
   if (data && typeof data === 'object' && typeof data.detail === 'string' && status !== 404) {

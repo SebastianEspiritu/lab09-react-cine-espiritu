@@ -1,4 +1,6 @@
 """URL configuration for the Cinema Espiritu API."""
+import os
+
 from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
@@ -17,7 +19,8 @@ router.register('products', ProductViewSet, basename='product')
 router.register('orders', OrderViewSet, basename='order')
 
 urlpatterns = [
-    path('admin/', admin.site.urls),
+    # Lab 15: the admin address can be changed per environment (less obvious target).
+    path(os.environ.get('DJANGO_ADMIN_URL', 'admin/'), admin.site.urls),
     path('api/auth/', include('accounts.urls')),
     path('api/', include(router.urls)),
 ]
